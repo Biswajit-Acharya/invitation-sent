@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Invitation PDF Automation
 
 Django app that reads candidate names from Excel, filters rows by College/Status, registers valid candidates on an existing Netlify website, downloads the Netlify-generated PDFs, and saves them with local serial filenames.
@@ -128,3 +129,6 @@ browser = playwright.chromium.launch(headless=False)
 Later, you can change it to `headless=True`.
 
 This app does not bypass CAPTCHA, OTP, login, or website security restrictions.
+=======
+# invitation-sent
+>>>>>>> e5cc3fdf77f9ac099e38252a47846b8d40130e2b
