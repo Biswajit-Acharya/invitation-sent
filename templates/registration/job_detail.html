@@ -1,0 +1,160 @@
+{% extends "registration/base.html" %}
+
+{% block title %}Job #{{ job.id }} | Invitation PDF Automation{% endblock %}
+
+{% block content %}
+<section class="panel">
+    <div class="panel-header">
+        <h2>Job #{{ job.id }}</h2>
+        <p>{{ job.netlify_url }}</p>
+    </div>
+
+    <div class="live-status">
+        <div class="status-line">
+            <strong>Status: <span id="job-status">{{ job.get_job_status_display }}</span></strong>
+            <span id="progress-line">Processed 0 of {{ job.total_checked_rows }} rows - 0%</span>
+        </div>
+        <div class="progress" role="progressbar" aria-label="Automation progress">
+            <div id="progress-bar" class="progress-bar bg-success" style="width: 0%">0%</div>
+        </div>
+        <p id="final-error" class="final-error">{{ job.final_error }}</p>
+    </div>
+
+    <div class="stats">
+        <div><span>Total checked rows</span><strong id="total-rows">{{ job.total_checked_rows }}</strong></div>
+        <div><span>Skipped rows</span><strong id="skipped-rows">{{ job.skipped_rows }}</strong></div>
+        <div><span>Completed rows</span><strong id="completed-rows">{{ job.completed_rows }}</strong></div>
+        <div><span>Failed rows</span><strong id="failed-rows">{{ job.failed_rows }}</strong></div>
+        <div><span>Current processing row</span><strong id="current-row">{{ job.current_processing_row|default:"-" }}</strong></div>
+        <div><span>Current filename number</span><strong id="current-file-number">{{ job.current_filename_number }}</strong></div>
+        <div><span>Downloaded PDFs</span><strong id="downloaded-pdfs">{{ job.downloaded_pdf_count }}</strong></div>
+    </div>
+
+    <div class="actions">
+        <button id="stop-button" class="stop-button" type="button">Stop Automation</button>
+        <a href="{% url 'registration:dashboard' %}">Start another job</a>
+    </div>
+</section>
+
+<section class="panel">
+    <div class="panel-header">
+        <h2>Results</h2>
+    </div>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Excel row</th>
+                    <th>Student name</th>
+                    <th>College</th>
+                    <th>Status</th>
+                    <th>Result</th>
+                    <th>Saved PDF filename</th>
+                    <th>Error message</th>
+                </tr>
+            </thead>
+            <tbody id="results-body">
+                {% for result in results %}
+                    <tr>
+                        <td>{{ result.excel_row_number }}</td>
+                        <td>{{ result.student_name|default:"-" }}</td>
+                        <td>{{ result.college|default:"-" }}</td>
+                        <td>{{ result.status|default:"-" }}</td>
+                        <td><span class="badge {{ result.result_status }}">{{ result.get_result_status_display }}</span></td>
+                        <td>{{ result.saved_pdf_filename|default:"-" }}</td>
+                        <td>{{ result.error_message|default:"-" }}</td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="7" class="empty">No result rows were recorded.</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<script>
+const progressUrl = "{% url 'registration:job_progress' job.id %}";
+const stopUrl = "{% url 'registration:stop_job' job.id %}";
+const csrfToken = "{{ csrf_token }}";
+
+function setText(id, value) {
+    document.getElementById(id).textContent = value;
+}
+
+function escapeHtml(value) {
+    return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+}
+
+function renderResults(results) {
+    const body = document.getElementById("results-body");
+    if (!results.length) {
+        body.innerHTML = '<tr><td colspan="7" class="empty">No result rows were recorded.</td></tr>';
+        return;
+    }
+
+    body.innerHTML = results.map((result) => `
+        <tr>
+            <td>${escapeHtml(result.excel_row_number)}</td>
+            <td>${escapeHtml(result.student_name)}</td>
+            <td>${escapeHtml(result.college)}</td>
+            <td>${escapeHtml(result.status)}</td>
+            <td><span class="badge ${escapeHtml(result.result_status)}">${escapeHtml(result.result_label)}</span></td>
+            <td>${escapeHtml(result.saved_pdf_filename)}</td>
+            <td>${escapeHtml(result.error_message)}</td>
+        </tr>
+    `).join("");
+}
+
+async function refreshProgress() {
+    const response = await fetch(progressUrl, { cache: "no-store" });
+    const data = await response.json();
+
+    setText("job-status", data.job_status_label);
+    setText("total-rows", data.total_checked_rows);
+    setText("skipped-rows", data.skipped_rows);
+    setText("completed-rows", data.completed_rows);
+    setText("failed-rows", data.failed_rows);
+    setText("current-row", data.current_processing_row);
+    setText("current-file-number", data.current_filename_number);
+    setText("downloaded-pdfs", data.downloaded_pdf_count);
+    setText("progress-line", `Processed ${data.processed_rows} of ${data.total_checked_rows} rows - ${data.percent_complete}% complete`);
+    setText("final-error", data.final_error || "");
+
+    const progressBar = document.getElementById("progress-bar");
+    progressBar.style.width = `${data.percent_complete}%`;
+    progressBar.textContent = `${data.percent_complete}%`;
+
+    renderResults(data.results);
+
+    const stopButton = document.getElementById("stop-button");
+    stopButton.disabled = data.is_finished || data.job_status === "stopping";
+    if (!data.is_finished) {
+        window.setTimeout(refreshProgress, 1500);
+    }
+}
+
+document.getElementById("stop-button").addEventListener("click", async () => {
+    const stopButton = document.getElementById("stop-button");
+    stopButton.disabled = true;
+    stopButton.textContent = "Stopping...";
+    await fetch(stopUrl, {
+        method: "POST",
+        headers: {
+            "X-CSRFToken": csrfToken,
+            "Content-Type": "application/json",
+        },
+    });
+    refreshProgress();
+});
+
+refreshProgress();
+</script>
+{% endblock %}

@@ -1,0 +1,162 @@
+{% extends "registration/base.html" %}
+
+{% block title %}Dashboard | Invitation PDF Automation{% endblock %}
+
+{% block content %}
+<section class="panel">
+    <div class="panel-header">
+        <h2>Start PDF Download Job</h2>
+        <p>Upload Excel, choose row range, set the first PDF filename number, and save downloads into your output folder.</p>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" class="job-form">
+        {% csrf_token %}
+        <input type="hidden" name="form_name" value="registration_job">
+
+        <label>
+            <span>Netlify registration URL</span>
+            {{ form.netlify_url }}
+            {{ form.netlify_url.errors }}
+        </label>
+
+        <label>
+            <span>Excel file</span>
+            {{ form.excel_file }}
+            {{ form.excel_file.errors }}
+        </label>
+
+        <label>
+            <span>Start Excel row</span>
+            {{ form.start_row }}
+            {{ form.start_row.errors }}
+        </label>
+
+        <label>
+            <span>End Excel row</span>
+            {{ form.end_row }}
+            {{ form.end_row.errors }}
+        </label>
+
+        <label>
+            <span>PDF filename start number</span>
+            {{ form.pdf_filename_start_number }}
+            {{ form.pdf_filename_start_number.errors }}
+        </label>
+
+        <label>
+            <span>PDF filename end number</span>
+            {{ form.pdf_filename_end_number }}
+            <small class="field-help">Example: 522. Blank chhodne par end limit nahi lagegi.</small>
+            {{ form.pdf_filename_end_number.errors }}
+        </label>
+
+        <label>
+            <span>Output folder path/name</span>
+            {{ form.output_folder }}
+            <small class="field-help">
+                File Explorer me folder open karke address bar ka path copy-paste karein, ya folder par Shift + Right Click karke Copy as path use karein.
+            </small>
+            {{ form.output_folder.errors }}
+        </label>
+
+        <label class="checkbox-label">
+            {{ form.apply_skip_rules }}
+            <span>Apply college/status skip rules</span>
+            <small class="field-help">Checked: college/status ke hisaab se skip hoga. Unchecked: college/status ke basis par koi row skip nahi hogi.</small>
+            {{ form.apply_skip_rules.errors }}
+        </label>
+
+        <button type="submit">Run automation</button>
+    </form>
+</section>
+
+<section class="panel">
+    <div class="panel-header">
+        <h2>Mark Sent PDFs In Excel</h2>
+        <p>Upload Excel, paste the sent PDF folder path, and download a copy with tick marks in the Remark column.</p>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" class="job-form">
+        {% csrf_token %}
+        <input type="hidden" name="form_name" value="sent_pdf_remarks">
+
+        {{ sent_pdf_form.non_field_errors }}
+
+        <label>
+            <span>Excel file</span>
+            {{ sent_pdf_form.excel_file }}
+            {{ sent_pdf_form.excel_file.errors }}
+        </label>
+
+        <label>
+            <span>Sent PDF folder path</span>
+            {{ sent_pdf_form.pdf_folder }}
+            <small class="field-help">
+                Jis folder me sent/downloaded PDFs hain, us folder ka path yahan paste karein.
+            </small>
+            {{ sent_pdf_form.pdf_folder.errors }}
+        </label>
+
+        <label>
+            <span>Start Excel row</span>
+            {{ sent_pdf_form.start_row }}
+            <small class="field-help">Blank chhodne par row 2 se check hoga.</small>
+            {{ sent_pdf_form.start_row.errors }}
+        </label>
+
+        <label>
+            <span>End Excel row</span>
+            {{ sent_pdf_form.end_row }}
+            <small class="field-help">Blank chhodne par last row tak check hoga.</small>
+            {{ sent_pdf_form.end_row.errors }}
+        </label>
+
+        <button type="submit">Mark sent PDFs</button>
+    </form>
+</section>
+
+<section class="panel">
+    <div class="panel-header">
+        <h2>Recent Jobs</h2>
+    </div>
+
+    {% if jobs %}
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>URL</th>
+                        <th>Rows</th>
+                        <th>Status</th>
+                        <th>Skipped</th>
+                        <th>Completed</th>
+                        <th>Failed</th>
+                        <th>Current Row</th>
+                        <th>Current File No.</th>
+                        <th>PDFs</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for job in jobs %}
+                        <tr>
+                            <td><a href="{% url 'registration:job_detail' job.id %}">#{{ job.id }}</a></td>
+                            <td class="truncate">{{ job.netlify_url }}</td>
+                            <td>{{ job.total_checked_rows }}</td>
+                            <td>{{ job.get_job_status_display }}</td>
+                            <td>{{ job.skipped_rows }}</td>
+                            <td>{{ job.completed_rows }}</td>
+                            <td>{{ job.failed_rows }}</td>
+                            <td>{{ job.current_processing_row|default:"-" }}</td>
+                            <td>{{ job.current_filename_number }}</td>
+                            <td>{{ job.downloaded_pdf_count }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="empty">No jobs have been run yet.</p>
+    {% endif %}
+</section>
+{% endblock %}
